@@ -1,0 +1,1827 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>몬테소리 우표놀이 · 유나 & 요한</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Jua&family=Nunito:wght@600;700;800;900&display=swap" rel="stylesheet" />
+  <style>
+    * {
+      -webkit-tap-highlight-color: transparent;
+      touch-action: manipulation;
+    }
+
+    body {
+      font-family: 'Nunito', 'Jua', sans-serif;
+      background-color: #faf7f2;
+      color: #292524;
+      overflow-x: hidden;
+    }
+
+    .font-jua {
+      font-family: 'Jua', sans-serif;
+    }
+
+    /* 몬테소리 우표 스타일 */
+    .stamp-tile {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 6px;
+      font-weight: 900;
+      color: #ffffff;
+      user-select: none;
+      position: relative;
+      box-shadow: 0 2px 0 rgba(0, 0, 0, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+      border: 1.5px dashed rgba(255, 255, 255, 0.72);
+      transition: transform 0.12s ease, filter 0.12s ease;
+    }
+
+    @media (hover: hover) {
+      .stamp-tile:hover {
+        transform: translateY(-2px) scale(1.04);
+        filter: brightness(1.06);
+      }
+    }
+
+    .stamp-tile:active {
+      transform: scale(0.94);
+    }
+
+    .stamp-1000 {
+      background: linear-gradient(145deg, #22c55e, #15803d);
+      width: 46px;
+      height: 30px;
+      font-size: 11px;
+    }
+
+    .stamp-100 {
+      background: linear-gradient(145deg, #ef4444, #b91c1c);
+      width: 42px;
+      height: 28px;
+      font-size: 11px;
+    }
+
+    .stamp-10 {
+      background: linear-gradient(145deg, #3b82f6, #1d4ed8);
+      width: 38px;
+      height: 26px;
+      font-size: 11px;
+    }
+
+    .stamp-1 {
+      background: linear-gradient(145deg, #facc15, #ca8a04);
+      color: #1c1917;
+      width: 34px;
+      height: 26px;
+      font-size: 12px;
+      border-color: rgba(28, 25, 23, 0.35);
+    }
+
+    .stamp-mini {
+      width: 28px !important;
+      height: 20px !important;
+      font-size: 9px !important;
+      border-radius: 4px;
+    }
+
+    /* 나무 보드 슬롯 */
+    .wood-slot {
+      background: linear-gradient(180deg, #fffdf9 0%, #f5efe4 100%);
+      border: 1.5px solid #e7dcc8;
+    }
+
+    /* 날아가는 우표 애니메이션 */
+    .flying-stamp {
+      position: fixed;
+      z-index: 9999;
+      pointer-events: none;
+      transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.38s ease;
+    }
+
+    /* 오답 흔들림 */
+    @keyframes gentleShake {
+      0%, 100% { transform: translateX(0); }
+      20% { transform: translateX(-7px); }
+      40% { transform: translateX(7px); }
+      60% { transform: translateX(-5px); }
+      80% { transform: translateX(5px); }
+    }
+
+    .animate-shake {
+      animation: gentleShake 0.42s ease-in-out;
+    }
+
+    /* 정답 축하 콘페티 */
+    @keyframes confettiPop {
+      0% { transform: translateY(0) scale(0.5) rotate(0deg); opacity: 1; }
+      100% { transform: translateY(-95px) scale(1.25) rotate(24deg); opacity: 0; }
+    }
+
+    .confetti-item {
+      position: fixed;
+      pointer-events: none;
+      z-index: 9998;
+      animation: confettiPop 1.25s ease-out forwards;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+  <!-- 상단 헤더 -->
+  <header class="sticky top-0 z-30 bg-[#faf7f2]/95 backdrop-blur-md border-b border-stone-200/80">
+    <div class="max-w-6xl mx-auto px-3 sm:px-6 py-3 flex flex-col gap-2.5">
+      <!-- 윗줄: 타이틀/부제 & 문제 직접 입력 / 새 문제 -->
+      <div class="flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-10 h-10 rounded-2xl bg-amber-400 text-stone-900 flex items-center justify-center font-jua text-xl shadow-xs border border-amber-500/40 shrink-0">
+            📮
+          </div>
+          <div class="min-w-0">
+            <h1 class="font-jua text-lg sm:text-xl leading-tight text-stone-800 truncate">우리집 몬테소리 우표놀이</h1>
+            <p class="text-[11px] sm:text-xs text-stone-500 font-bold truncate">우표를 톡! 누르면 목표 칸으로 쏙쏙 날아가요 · 가로 화면 최적화</p>
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 shrink-0">
+          <button
+            type="button"
+            onclick="openCustomModal()"
+            class="px-3.5 py-2 rounded-2xl bg-amber-100 hover:bg-amber-200 text-amber-950 font-jua text-xs sm:text-sm border border-amber-300 shadow-2xs transition-colors cursor-pointer"
+          >
+            ✏️ 문제 직접 입력
+          </button>
+
+          <button
+            type="button"
+            onclick="generateNewProblem()"
+            class="px-3.5 py-2 rounded-2xl bg-stone-800 hover:bg-stone-900 text-white font-jua text-xs sm:text-sm shadow-xs transition-colors cursor-pointer"
+          >
+            🎲 새 문제
+          </button>
+        </div>
+      </div>
+
+      <!-- 아랫줄: 프로필 스위처(좌측 넓게) & 4가지 연산 스위처(우측 넓게) -->
+      <div class="flex flex-col lg:flex-row items-stretch lg:items-center gap-2.5 w-full">
+        <div class="grid grid-cols-2 bg-stone-200/80 p-1 rounded-2xl border border-stone-300/60 w-full lg:w-[44%] shrink-0">
+          <button
+            id="btn-profile-yuna"
+            type="button"
+            onclick="selectProfile('yuna')"
+            class="w-full py-2 px-4 rounded-xl font-jua text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            🌸 유나 모드 (기초)
+          </button>
+          <button
+            id="btn-profile-yohan"
+            type="button"
+            onclick="selectProfile('yohan')"
+            class="w-full py-2 px-4 rounded-xl font-jua text-sm sm:text-base flex items-center justify-center gap-1.5 cursor-pointer"
+          >
+            🚀 요한 모드 (심화)
+          </button>
+        </div>
+
+        <div class="grid grid-cols-4 bg-stone-200/80 p-1 rounded-2xl border border-stone-300/60 w-full lg:flex-1">
+          <button id="op-tab-div" type="button" onclick="selectOperation('div')" class="w-full py-2 px-3 rounded-xl font-jua text-xs sm:text-sm cursor-pointer">÷ 나눗셈</button>
+          <button id="op-tab-add" type="button" onclick="selectOperation('add')" class="w-full py-2 px-3 rounded-xl font-jua text-xs sm:text-sm cursor-pointer">+ 덧셈</button>
+          <button id="op-tab-sub" type="button" onclick="selectOperation('sub')" class="w-full py-2 px-3 rounded-xl font-jua text-xs sm:text-sm cursor-pointer">− 뺄셈</button>
+          <button id="op-tab-mul" type="button" onclick="selectOperation('mul')" class="w-full py-2 px-3 rounded-xl font-jua text-xs sm:text-sm cursor-pointer">× 곱셈</button>
+        </div>
+      </div>
+    </div>
+  </header>
+
+  <!-- 메인 콘텐츠 -->
+  <main class="flex-1 max-w-6xl w-full mx-auto px-4 sm:px-7 py-5 space-y-5">
+    <!-- 문제 배너 -->
+    <section id="problem-banner" class="rounded-3xl p-5 sm:p-6 text-white shadow-md bg-gradient-to-r from-sky-500 to-blue-600">
+      <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div class="space-y-1">
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="badge-profile-name" class="px-3 py-0.5 rounded-full bg-white/20 backdrop-blur-xs text-xs sm:text-sm font-extrabold">
+              🌸 유나 맞춤 문제
+            </span>
+            <span id="badge-op-name" class="px-3 py-0.5 rounded-full bg-black/15 text-xs sm:text-sm font-extrabold">
+              나눗셈 놀이
+            </span>
+          </div>
+          <div id="problem-equation-display" class="font-jua text-3xl sm:text-4xl tracking-wide pt-0.5">
+            0 ÷ 0 = ?
+          </div>
+        </div>
+
+        <div class="flex items-center gap-2 self-start sm:self-center">
+          <button
+            type="button"
+            onclick="toggleHint()"
+            class="px-3.5 py-2 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-jua text-xs sm:text-sm backdrop-blur-xs transition-colors cursor-pointer"
+          >
+            💡 놀이 힌트
+          </button>
+          <button
+            type="button"
+            onclick="resetCurrentBoard()"
+            class="px-3.5 py-2 rounded-2xl bg-white/20 hover:bg-white/30 text-white font-jua text-xs sm:text-sm backdrop-blur-xs transition-colors cursor-pointer"
+          >
+            ↺ 판 비우기
+          </button>
+        </div>
+      </div>
+
+      <div id="hint-box" class="hidden mt-3 rounded-2xl bg-black/15 px-3.5 py-2.5 text-xs sm:text-sm leading-relaxed"></div>
+    </section>
+
+    <!-- 우표 보관함 & 은행 교환 스테이션 -->
+    <section class="bg-white rounded-3xl p-4 sm:p-5 shadow-sm border border-stone-200/80 space-y-3.5">
+      <div class="flex flex-wrap items-center justify-between gap-2">
+        <div class="flex items-center gap-2">
+          <span class="font-jua text-base sm:text-lg text-stone-800">🗃️ 우표보관함</span>
+          <span id="active-target-label" class="text-xs font-extrabold px-2.5 py-1 rounded-full bg-amber-100 text-amber-900">
+            현재 놓는 곳
+          </span>
+        </div>
+        <span class="text-xs text-stone-500 font-bold">우표를 누르면 현재 선택된 칸에 1개씩 담겨요</span>
+      </div>
+
+      <div class="grid grid-cols-4 gap-2 sm:gap-3">
+        <button
+          type="button"
+          onclick="handleSupplyClick(1000, this)"
+          class="rounded-2xl p-2.5 sm:p-3 bg-emerald-50/70 hover:bg-emerald-100/80 border border-emerald-200/80 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
+        >
+          <span class="stamp-tile stamp-1000">1000</span>
+          <span class="text-[11px] sm:text-xs font-extrabold text-emerald-900">천의 자리</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="handleSupplyClick(100, this)"
+          class="rounded-2xl p-2.5 sm:p-3 bg-rose-50/70 hover:bg-rose-100/80 border border-rose-200/80 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
+        >
+          <span class="stamp-tile stamp-100">100</span>
+          <span class="text-[11px] sm:text-xs font-extrabold text-rose-900">백의 자리</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="handleSupplyClick(10, this)"
+          class="rounded-2xl p-2.5 sm:p-3 bg-blue-50/70 hover:bg-blue-100/80 border border-blue-200/80 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
+        >
+          <span class="stamp-tile stamp-10">10</span>
+          <span class="text-[11px] sm:text-xs font-extrabold text-blue-900">십의 자리</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="handleSupplyClick(1, this)"
+          class="rounded-2xl p-2.5 sm:p-3 bg-yellow-50/80 hover:bg-yellow-100/80 border border-yellow-300/80 flex flex-col items-center justify-center gap-1.5 transition-all cursor-pointer"
+        >
+          <span class="stamp-tile stamp-1">1</span>
+          <span class="text-[11px] sm:text-xs font-extrabold text-stone-800">일의 자리</span>
+        </button>
+      </div>
+
+      <!-- 은행 교환 바 -->
+      <div class="pt-2 border-t border-stone-100 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
+        <div class="flex items-center gap-1.5 text-xs sm:text-sm font-jua text-stone-700">
+          <span>🏦 은행 교환</span>
+          <span class="font-sans text-[11px] sm:text-xs font-bold text-stone-400">10개 → 윗자리 1개 올리기 / 윗자리 1개 → 아랫자리 10개 쪼개기</span>
+        </div>
+        <div id="bank-actions-container" class="flex flex-wrap items-center gap-1.5"></div>
+      </div>
+    </section>
+
+    <!-- 연산별 동적 워크스페이스 -->
+    <div id="workspace-container" class="space-y-4"></div>
+
+    <!-- 정답 입력 & 확인 영역 -->
+    <section class="bg-white rounded-3xl p-5 sm:p-6 shadow-sm border border-stone-200/80 space-y-3.5">
+      <div class="flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3">
+        <div id="answer-inputs-wrapper" class="flex flex-wrap items-center gap-3"></div>
+        <button
+          id="btn-check-answer"
+          type="button"
+          onclick="checkAnswer()"
+          class="w-full sm:w-auto px-6 py-3 rounded-2xl font-jua text-lg text-white shadow-sm transition-transform active:scale-95 cursor-pointer shrink-0 bg-sky-600 hover:bg-sky-700"
+        >
+          ✅ 정답 확인하기
+        </button>
+      </div>
+
+      <div id="feedback-banner" class="hidden rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base"></div>
+    </section>
+  </main>
+
+  <!-- 엄마표 문제 직접 내기 모달 -->
+  <div id="custom-modal" class="hidden fixed inset-0 z-50 bg-black/45 backdrop-blur-2xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-3xl max-w-md w-full p-5 sm:p-6 shadow-xl border border-stone-200 space-y-4">
+      <div class="flex items-center justify-between">
+        <h2 class="font-jua text-xl text-stone-800">✏️ <span id="modal-op-label">나눗셈</span> 문제 직접 내기</h2>
+        <button type="button" onclick="closeCustomModal()" class="w-8 h-8 rounded-full bg-stone-100 hover:bg-stone-200 text-stone-600 font-bold cursor-pointer">✕</button>
+      </div>
+
+      <div class="grid grid-cols-2 gap-3 items-end">
+        <div>
+          <label id="modal-num1-label" for="custom-num1" class="block text-xs font-extrabold text-stone-600 mb-1">나누어지는 수</label>
+          <input id="custom-num1" type="number" min="1" max="9999" class="w-full rounded-2xl border-2 border-stone-300 focus:border-amber-500 focus:outline-none px-3 py-2 text-lg font-black text-center" />
+        </div>
+        <div>
+          <label id="modal-num2-label" for="custom-num2" class="block text-xs font-extrabold text-stone-600 mb-1">친구 수 (2~6)</label>
+          <input id="custom-num2" type="number" min="1" max="9999" class="w-full rounded-2xl border-2 border-stone-300 focus:border-amber-500 focus:outline-none px-3 py-2 text-lg font-black text-center" />
+        </div>
+      </div>
+
+      <div class="rounded-2xl bg-amber-50 px-3 py-2 text-center font-jua text-lg text-amber-950 border border-amber-200">
+        미리보기: <span id="custom-preview-eq">? ÷ ? = ?</span>
+      </div>
+
+      <p id="custom-modal-error" class="hidden text-xs font-bold text-rose-600 bg-rose-50 px-3 py-2 rounded-xl"></p>
+
+      <div class="flex items-center justify-end gap-2 pt-1">
+        <button type="button" onclick="closeCustomModal()" class="px-4 py-2.5 rounded-2xl bg-stone-100 hover:bg-stone-200 text-stone-700 font-jua text-sm cursor-pointer">취소</button>
+        <button type="button" onclick="applyCustomProblem()" class="px-5 py-2.5 rounded-2xl bg-amber-500 hover:bg-amber-600 text-white font-jua text-sm shadow-xs cursor-pointer">이 문제로 시작!</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    const PLACES = [1000, 100, 10, 1];
+    const LOWER_PLACE = { 1000: 100, 100: 10, 10: 1 };
+    const HIGHER_PLACE = { 100: 1000, 10: 100, 1: 10 };
+
+    function emptyPlaces() {
+      return { 1000: 0, 100: 0, 10: 0, 1: 0 };
+    }
+
+    function sumPlaces(obj) {
+      if (!obj) return 0;
+      return (obj[1000] || 0) * 1000 + (obj[100] || 0) * 100 + (obj[10] || 0) * 10 + (obj[1] || 0);
+    }
+
+    function clonePlaces(obj) {
+      return {
+        1000: obj?.[1000] || 0,
+        100: obj?.[100] || 0,
+        10: obj?.[10] || 0,
+        1: obj?.[1] || 0,
+      };
+    }
+
+    function numberToPlaces(num) {
+      let rem = Math.max(0, Math.floor(num));
+      const res = emptyPlaces();
+      for (const p of PLACES) {
+        res[p] = Math.floor(rem / p);
+        rem %= p;
+      }
+      return res;
+    }
+
+    const state = {
+      profile: 'yuna',
+      operation: 'div',
+      num1: 48,
+      num2: 4,
+      dividendVerified: false,
+      subVerified: false,
+      board: {
+        dividendPool: emptyPlaces(),
+        activeSkittle: null,
+        skittles: [],
+        row1: emptyPlaces(),
+        row2: emptyPlaces(),
+        combined: emptyPlaces(),
+        activeRow: 'row1',
+        isCombined: false,
+        subInitial: emptyPlaces(),
+        subTaken: emptyPlaces(),
+        subTargetRemaining: 0,
+        mulGroups: [],
+        activeGroup: 0,
+        isMulCombined: false,
+        mulCombined: emptyPlaces(),
+      },
+    };
+
+    /* Tone.js 사운드 효과 */
+    let audioUnlocked = false;
+    let popSynth = null;
+    let chimeSynth = null;
+
+    async function ensureAudio() {
+      try {
+        if (typeof Tone === 'undefined') return;
+        if (Tone.context.state !== 'running') {
+          await Tone.start();
+        }
+        if (!popSynth) {
+          popSynth = new Tone.MembraneSynth({
+            pitchDecay: 0.025,
+            octaves: 2.2,
+            oscillator: { type: 'sine' },
+            envelope: { attack: 0.002, decay: 0.09, sustain: 0, release: 0.06 },
+            volume: -10,
+          }).toDestination();
+        }
+        if (!chimeSynth) {
+          chimeSynth = new Tone.PolySynth(Tone.Synth, {
+            oscillator: { type: 'triangle' },
+            envelope: { attack: 0.01, decay: 0.18, sustain: 0.05, release: 0.25 },
+            volume: -8,
+          }).toDestination();
+        }
+        audioUnlocked = true;
+      } catch (e) {
+        // 오디오 초기화 실패 시 무시
+      }
+    }
+
+    function playWoodSound(kind = 'pop') {
+      ensureAudio().then(() => {
+        if (!audioUnlocked) return;
+        const now = Tone.now();
+        try {
+          if (kind === 'pop') {
+            popSynth?.triggerAttackRelease('C5', '32n', now);
+          } else if (kind === 'remove') {
+            popSynth?.triggerAttackRelease('G4', '32n', now);
+          } else if (kind === 'exchange') {
+            chimeSynth?.triggerAttackRelease(['C5', 'E5', 'G5'], '16n', now);
+          } else if (kind === 'subCheck') {
+            chimeSynth?.triggerAttackRelease('A4', '16n', now);
+            chimeSynth?.triggerAttackRelease('E5', '16n', now + 0.09);
+            chimeSynth?.triggerAttackRelease('A5', '8n', now + 0.18);
+          } else if (kind === 'basketCheck') {
+            chimeSynth?.triggerAttackRelease('C5', '16n', now);
+            chimeSynth?.triggerAttackRelease('G5', '8n', now + 0.1);
+          } else if (kind === 'success') {
+            chimeSynth?.triggerAttackRelease('C5', '16n', now);
+            chimeSynth?.triggerAttackRelease('E5', '16n', now + 0.08);
+            chimeSynth?.triggerAttackRelease('G5', '16n', now + 0.16);
+            chimeSynth?.triggerAttackRelease(['C5', 'E5', 'G5', 'C6'], '4n', now + 0.25);
+          } else if (kind === 'error') {
+            chimeSynth?.triggerAttackRelease(['E4', 'Eb4'], '16n', now);
+          }
+        } catch (e) {
+          // 사운드 재생 오류 무시
+        }
+      });
+    }
+
+    /* 날아가는 우표 시각 효과 */
+    function animateFlyingStamp(sourceEl, targetEl, placeValue) {
+      if (!sourceEl || !targetEl) return;
+      try {
+        const sRect = sourceEl.getBoundingClientRect();
+        const tRect = targetEl.getBoundingClientRect();
+        if (!sRect.width || !tRect.width) return;
+
+        const flyer = document.createElement('div');
+        flyer.className = `stamp-tile stamp-${placeValue} flying-stamp`;
+        flyer.textContent = String(placeValue);
+        flyer.style.left = `${sRect.left + sRect.width / 2 - 18}px`;
+        flyer.style.top = `${sRect.top + sRect.height / 2 - 13}px`;
+        flyer.style.transform = 'translate(0px, 0px) scale(1)';
+        flyer.style.opacity = '0.96';
+        document.body.appendChild(flyer);
+
+        requestAnimationFrame(() => {
+          const dx = (tRect.left + tRect.width / 2) - (sRect.left + sRect.width / 2);
+          const dy = (tRect.top + tRect.height / 2) - (sRect.top + sRect.height / 2);
+          flyer.style.transform = `translate(${dx}px, ${dy}px) scale(0.88)`;
+          flyer.style.opacity = '0.25';
+        });
+
+        setTimeout(() => flyer.remove(), 420);
+      } catch (e) {
+        // 애니메이션 오류 무시
+      }
+    }
+
+    function randInt(min, max) {
+      return Math.floor(Math.random() * (max - min + 1)) + min;
+    }
+
+    /* 프로필·연산·문제 생성 */
+    function selectProfile(profile) {
+      if (state.profile === profile) return;
+      state.profile = profile;
+      generateNewProblem();
+    }
+
+    function selectOperation(op) {
+      if (state.operation === op) return;
+      state.operation = op;
+      generateNewProblem();
+    }
+
+    function generateNewProblem() {
+      const isYuna = state.profile === 'yuna';
+      const op = state.operation;
+
+      if (op === 'div') {
+        const divisor = isYuna ? randInt(2, 4) : randInt(2, 6);
+        const quotient = isYuna ? randInt(12, 65) : randInt(120, 450);
+        const remainder = randInt(0, divisor - 1);
+        state.num1 = quotient * divisor + remainder;
+        state.num2 = divisor;
+      } else if (op === 'add') {
+        if (isYuna) {
+          state.num1 = randInt(128, 780);
+          state.num2 = randInt(135, 890);
+        } else {
+          state.num1 = randInt(1140, 5600);
+          state.num2 = randInt(1250, 4200);
+        }
+      } else if (op === 'sub') {
+        if (isYuna) {
+          state.num1 = randInt(220, 950);
+          state.num2 = randInt(45, state.num1 - 25);
+        } else {
+          state.num1 = randInt(1350, 7800);
+          state.num2 = randInt(280, state.num1 - 150);
+        }
+      } else if (op === 'mul') {
+        const groups = isYuna ? randInt(2, 4) : randInt(2, 6);
+        const perGroup = isYuna ? randInt(112, 240) : randInt(125, 950);
+        state.num1 = perGroup;
+        state.num2 = groups;
+      }
+
+      resetCurrentBoard(true);
+    }
+
+    function resetCurrentBoard(clearInputs = true) {
+      state.dividendVerified = false;
+      state.subVerified = false;
+
+      const skittles = [];
+      for (let i = 0; i < state.num2; i++) {
+        skittles.push(emptyPlaces());
+      }
+
+      const mulGroups = [];
+      for (let i = 0; i < state.num2; i++) {
+        mulGroups.push(emptyPlaces());
+      }
+
+      state.board = {
+        dividendPool: emptyPlaces(),
+        activeSkittle: null,
+        skittles,
+        row1: emptyPlaces(),
+        row2: emptyPlaces(),
+        combined: emptyPlaces(),
+        activeRow: 'row1',
+        isCombined: false,
+        subInitial: emptyPlaces(),
+        subTaken: emptyPlaces(),
+        subTargetRemaining: state.num2,
+        mulGroups,
+        activeGroup: 0,
+        isMulCombined: false,
+        mulCombined: emptyPlaces(),
+      };
+
+      const fb = document.getElementById('feedback-banner');
+      if (fb) {
+        fb.classList.add('hidden');
+        fb.innerHTML = '';
+      }
+
+      if (clearInputs) {
+        const qEl = document.getElementById('input-quotient');
+        const rEl = document.getElementById('input-remainder');
+        const sEl = document.getElementById('input-single-answer');
+        if (qEl) qEl.value = '';
+        if (rEl) rEl.value = '';
+        if (sEl) sEl.value = '';
+      }
+
+      renderAll();
+    }
+
+    /* 우표보관함 클릭 처리 */
+    function handleSupplyClick(placeValue, sourceEl = null) {
+      const op = state.operation;
+
+      if (op === 'div') {
+        if (state.dividendVerified) {
+          playWoodSound('error');
+          return;
+        }
+        state.board.dividendPool[placeValue] = (state.board.dividendPool[placeValue] || 0) + 1;
+        playWoodSound('pop');
+        renderAll();
+        const targetEl = document.getElementById(`div-pool-col-${placeValue}`);
+        animateFlyingStamp(sourceEl, targetEl, placeValue);
+        return;
+      }
+
+      if (op === 'sub') {
+        if (state.subVerified) {
+          playWoodSound('error');
+          return;
+        }
+        state.board.subInitial[placeValue] = (state.board.subInitial[placeValue] || 0) + 1;
+        playWoodSound('pop');
+        renderAll();
+        const targetEl = document.getElementById(`sub-init-col-${placeValue}`);
+        animateFlyingStamp(sourceEl, targetEl, placeValue);
+        return;
+      }
+
+      if (op === 'add') {
+        if (state.board.isCombined) {
+          state.board.combined[placeValue] = (state.board.combined[placeValue] || 0) + 1;
+          playWoodSound('pop');
+          renderAll();
+          animateFlyingStamp(sourceEl, document.getElementById(`add-comb-col-${placeValue}`), placeValue);
+        } else {
+          const rowKey = state.board.activeRow;
+          state.board[rowKey][placeValue] = (state.board[rowKey][placeValue] || 0) + 1;
+          playWoodSound('pop');
+          renderAll();
+          animateFlyingStamp(sourceEl, document.getElementById(`add-${rowKey}-col-${placeValue}`), placeValue);
+        }
+        return;
+      }
+
+      if (op === 'mul') {
+        if (state.board.isMulCombined) {
+          state.board.mulCombined[placeValue] = (state.board.mulCombined[placeValue] || 0) + 1;
+          playWoodSound('pop');
+          renderAll();
+          animateFlyingStamp(sourceEl, document.getElementById(`mul-combined-col-${placeValue}`), placeValue);
+        } else {
+          const gIdx = state.board.activeGroup;
+          if (!state.board.mulGroups[gIdx]) return;
+          state.board.mulGroups[gIdx][placeValue] = (state.board.mulGroups[gIdx][placeValue] || 0) + 1;
+          playWoodSound('pop');
+          renderAll();
+          animateFlyingStamp(sourceEl, document.getElementById(`mul-group-${gIdx}-col-${placeValue}`), placeValue);
+        }
+      }
+    }
+
+    /* 나눗셈 바구니 담기·확인·양방향 환전·배분 */
+    function returnDividendPoolStamp(placeValue) {
+      if (state.dividendVerified) return;
+      if ((state.board.dividendPool[placeValue] || 0) <= 0) return;
+      state.board.dividendPool[placeValue] -= 1;
+      playWoodSound('remove');
+      renderAll();
+    }
+
+    function clearDividendBasket() {
+      if (state.dividendVerified) return;
+      state.board.dividendPool = emptyPlaces();
+      playWoodSound('remove');
+      renderAll();
+    }
+
+    function verifyDividendBasket() {
+      const currentTotal = sumPlaces(state.board.dividendPool);
+      const fb = document.getElementById('feedback-banner');
+      fb.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-900', 'bg-rose-100', 'text-rose-900', 'border', 'border-emerald-300', 'border-rose-300');
+
+      if (currentTotal === state.num1) {
+        state.dividendVerified = true;
+        if (state.board.activeSkittle === null && state.board.skittles.length > 0) {
+          state.board.activeSkittle = 0;
+        }
+        playWoodSound('basketCheck');
+        fb.className = 'rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base bg-emerald-100 text-emerald-900 border border-emerald-300';
+        fb.innerHTML = `🧺 바구니 확인 완료! <strong>${state.num1.toLocaleString()}</strong>이 정확히 담겼어요. 친구 카드를 누른 뒤 우표를 눌러 1개씩 나누어 주세요!`;
+        renderAll();
+      } else {
+        playWoodSound('error');
+        fb.className = 'rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base bg-rose-100 text-rose-900 border border-rose-300';
+        fb.innerHTML = `🧺 바구니에 담긴 우표는 <strong>${currentTotal.toLocaleString()}</strong>이에요. 문제의 수 <strong>${state.num1.toLocaleString()}</strong>과 맞게 담아 주세요!`;
+      }
+    }
+
+    /**
+     * 나눗셈 바구니 내 한 칸 이동 시 자동 10배 / 1/10 환전
+     * @param {number} fromPlace - 출발 자릿수 (1000, 100, 10, 1)
+     * @param {'down'|'up'} direction - 'down'(1개 -> 아랫자리 10개), 'up'(10개 -> 윗자리 1개)
+     */
+    function transferDividendBasketPlace(fromPlace, direction) {
+      if (!state.dividendVerified) return;
+      const pool = state.board.dividendPool;
+
+      if (direction === 'down') {
+        const toPlace = LOWER_PLACE[fromPlace];
+        if (!toPlace || (pool[fromPlace] || 0) <= 0) return;
+        pool[fromPlace] -= 1;
+        pool[toPlace] = (pool[toPlace] || 0) + 10;
+        playWoodSound('exchange');
+        renderAll();
+      } else if (direction === 'up') {
+        const toPlace = HIGHER_PLACE[fromPlace];
+        if (!toPlace || (pool[fromPlace] || 0) < 10) return;
+        pool[fromPlace] -= 10;
+        pool[toPlace] = (pool[toPlace] || 0) + 1;
+        playWoodSound('exchange');
+        renderAll();
+      }
+    }
+
+    function selectSkittle(idx) {
+      if (!state.dividendVerified) return;
+      state.board.activeSkittle = idx;
+      playWoodSound('pop');
+      renderAll();
+    }
+
+    function distributeDividendStamp(placeValue, sourceEl = null) {
+      if (!state.dividendVerified) return;
+      const skIdx = state.board.activeSkittle;
+      if (typeof skIdx !== 'number' || !state.board.skittles[skIdx]) return;
+      if ((state.board.dividendPool[placeValue] || 0) <= 0) return;
+
+      state.board.dividendPool[placeValue] -= 1;
+      state.board.skittles[skIdx][placeValue] = (state.board.skittles[skIdx][placeValue] || 0) + 1;
+      playWoodSound('pop');
+      renderAll();
+      animateFlyingStamp(sourceEl, document.getElementById(`skittle-${skIdx}-col-${placeValue}`), placeValue);
+    }
+
+    function returnSkittleStamp(skIdx, placeValue) {
+      if (!state.dividendVerified) return;
+      if (!state.board.skittles[skIdx] || (state.board.skittles[skIdx][placeValue] || 0) <= 0) return;
+      state.board.skittles[skIdx][placeValue] -= 1;
+      state.board.dividendPool[placeValue] = (state.board.dividendPool[placeValue] || 0) + 1;
+      playWoodSound('remove');
+      renderAll();
+    }
+
+    /* 덧셈 인터랙션 */
+    function selectAddRow(rowKey) {
+      state.board.isCombined = false;
+      state.board.activeRow = rowKey;
+      playWoodSound('pop');
+      renderAll();
+    }
+
+    function selectAddCombined() {
+      state.board.isCombined = true;
+      playWoodSound('pop');
+      renderAll();
+    }
+
+    function moveAddRowStampToCombined(rowKey, placeValue, sourceEl = null) {
+      if ((state.board[rowKey][placeValue] || 0) <= 0) return;
+      state.board[rowKey][placeValue] -= 1;
+      state.board.combined[placeValue] = (state.board.combined[placeValue] || 0) + 1;
+      playWoodSound('pop');
+      renderAll();
+      animateFlyingStamp(sourceEl, document.getElementById(`add-comb-col-${placeValue}`), placeValue);
+    }
+
+    /* 뺄셈 인터랙션 (처음 우표 확인 + 양방향 10배/10개 환전 + 덜어내기) */
+    function returnSubInitialStamp(placeValue) {
+      if (state.subVerified) return;
+      if ((state.board.subInitial[placeValue] || 0) <= 0) return;
+      state.board.subInitial[placeValue] -= 1;
+      playWoodSound('remove');
+      renderAll();
+    }
+
+    function clearSubInitial() {
+      if (state.subVerified) return;
+      state.board.subInitial = emptyPlaces();
+      state.board.subTaken = emptyPlaces();
+      playWoodSound('remove');
+      renderAll();
+    }
+
+    function verifySubCurrentBoard() {
+      const currentTotal = sumPlaces(state.board.subInitial);
+      const fb = document.getElementById('feedback-banner');
+      fb.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-900', 'bg-rose-100', 'text-rose-900', 'border', 'border-emerald-300', 'border-rose-300');
+
+      if (currentTotal === state.num1) {
+        state.subVerified = true;
+        state.board.subTaken = emptyPlaces();
+        state.board.subTargetRemaining = state.num2;
+        playWoodSound('subCheck');
+        fb.className = 'rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base bg-emerald-100 text-emerald-900 border border-emerald-300';
+        fb.innerHTML = `✂️ 처음 우표 확인 완료! 이제 ① 칸의 우표를 눌러 아래 <strong>② 덜어낸 우표 칸</strong>으로 <strong>${state.num2.toLocaleString()}</strong>만큼 옮겨 보세요!`;
+        renderAll();
+      } else {
+        playWoodSound('error');
+        fb.className = 'rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base bg-rose-100 text-rose-900 border border-rose-300';
+        fb.innerHTML = `✂️ 처음 우표 칸에 <strong>${currentTotal.toLocaleString()}</strong>이 놓여 있어요. <strong>${state.num1.toLocaleString()}</strong>과 맞게 놓아 주세요!`;
+      }
+    }
+
+    /**
+     * 뺄셈 처음 우표 칸 내 한 칸 이동 시 자동 10배 / 1/10 환전
+     */
+    function transferSubInitialPlace(fromPlace, direction) {
+      if (!state.subVerified) return;
+      const init = state.board.subInitial;
+
+      if (direction === 'down') {
+        const toPlace = LOWER_PLACE[fromPlace];
+        if (!toPlace || (init[fromPlace] || 0) <= 0) return;
+        init[fromPlace] -= 1;
+        init[toPlace] = (init[toPlace] || 0) + 10;
+        playWoodSound('exchange');
+        renderAll();
+      } else if (direction === 'up') {
+        const toPlace = HIGHER_PLACE[fromPlace];
+        if (!toPlace || (init[fromPlace] || 0) < 10) return;
+        init[fromPlace] -= 10;
+        init[toPlace] = (init[toPlace] || 0) + 1;
+        playWoodSound('exchange');
+        renderAll();
+      }
+    }
+
+    function subtractSubStamp(placeValue, sourceEl = null) {
+      if (!state.subVerified) return;
+      if ((state.board.subInitial[placeValue] || 0) <= 0) return;
+      state.board.subInitial[placeValue] -= 1;
+      state.board.subTaken[placeValue] = (state.board.subTaken[placeValue] || 0) + 1;
+      state.board.subTargetRemaining = Math.max(0, state.num2 - sumPlaces(state.board.subTaken));
+      playWoodSound('remove');
+      renderAll();
+      animateFlyingStamp(sourceEl, document.getElementById(`sub-taken-col-${placeValue}`), placeValue);
+    }
+
+    function returnSubTakenStamp(placeValue, sourceEl = null) {
+      if (!state.subVerified) return;
+      if ((state.board.subTaken[placeValue] || 0) <= 0) return;
+      state.board.subTaken[placeValue] -= 1;
+      state.board.subInitial[placeValue] = (state.board.subInitial[placeValue] || 0) + 1;
+      state.board.subTargetRemaining = Math.max(0, state.num2 - sumPlaces(state.board.subTaken));
+      playWoodSound('pop');
+      renderAll();
+      animateFlyingStamp(sourceEl, document.getElementById(`sub-init-col-${placeValue}`), placeValue);
+    }
+
+    /* 곱셈 인터랙션 */
+    function selectMulGroup(idx) {
+      state.board.isMulCombined = false;
+      state.board.activeGroup = idx;
+      playWoodSound('pop');
+      renderAll();
+    }
+
+    function selectMulCombined() {
+      state.board.isMulCombined = true;
+      playWoodSound('pop');
+      renderAll();
+    }
+
+    function fillAllMulGroupsEqually() {
+      const perGroupPlaces = numberToPlaces(state.num1);
+      state.board.mulGroups = state.board.mulGroups.map(() => clonePlaces(perGroupPlaces));
+      state.board.isMulCombined = false;
+      playWoodSound('exchange');
+      renderAll();
+    }
+
+    function moveMulGroupStampToCombined(groupIdx, placeValue, sourceEl = null) {
+      const grp = state.board.mulGroups[groupIdx];
+      if (!grp || (grp[placeValue] || 0) <= 0) return;
+      grp[placeValue] -= 1;
+      state.board.mulCombined[placeValue] = (state.board.mulCombined[placeValue] || 0) + 1;
+      playWoodSound('pop');
+      renderAll();
+      animateFlyingStamp(sourceEl, document.getElementById(`mul-combined-col-${placeValue}`), placeValue);
+    }
+
+    /**
+     * 곱셈 모두 합친 칸 내 한 칸 이동 시 자동 10배 / 1/10 환전
+     */
+    function transferMulCombinedPlace(fromPlace, direction) {
+      const comb = state.board.mulCombined;
+
+      if (direction === 'down') {
+        const toPlace = LOWER_PLACE[fromPlace];
+        if (!toPlace || (comb[fromPlace] || 0) <= 0) return;
+        comb[fromPlace] -= 1;
+        comb[toPlace] = (comb[toPlace] || 0) + 10;
+        playWoodSound('exchange');
+        renderAll();
+      } else if (direction === 'up') {
+        const toPlace = HIGHER_PLACE[fromPlace];
+        if (!toPlace || (comb[fromPlace] || 0) < 10) return;
+        comb[fromPlace] -= 10;
+        comb[toPlace] = (comb[toPlace] || 0) + 1;
+        playWoodSound('exchange');
+        renderAll();
+      }
+    }
+
+    function removePlacedStamp(targetKey, placeValue) {
+      if (!state.board[targetKey] || (state.board[targetKey][placeValue] || 0) <= 0) return;
+      state.board[targetKey][placeValue] -= 1;
+      playWoodSound('remove');
+      renderAll();
+    }
+
+    /* 은행 교환 (10개 -> 윗자리 1개 올리기 / 윗자리 1개 -> 아랫자리 10개 쪼개기) */
+    function getActiveExchangeTarget() {
+      const op = state.operation;
+      if (op === 'div') {
+        return { obj: state.board.dividendPool, label: '나누어 줄 바구니', idPrefix: 'div-pool-col' };
+      }
+      if (op === 'sub') {
+        return { obj: state.board.subInitial, label: '처음 우표 칸', idPrefix: 'sub-init-col' };
+      }
+      if (op === 'add') {
+        if (state.board.isCombined) {
+          return { obj: state.board.combined, label: '모두 모은 칸', idPrefix: 'add-comb-col' };
+        }
+        const rk = state.board.activeRow;
+        return { obj: state.board[rk], label: rk === 'row1' ? '첫째 수 칸' : '둘째 수 칸', idPrefix: `add-${rk}-col` };
+      }
+      if (op === 'mul') {
+        if (state.board.isMulCombined) {
+          return { obj: state.board.mulCombined, label: '모두 합친 칸', idPrefix: 'mul-combined-col' };
+        }
+        const gi = state.board.activeGroup;
+        return { obj: state.board.mulGroups[gi], label: `${gi + 1}번째 묶음`, idPrefix: `mul-group-${gi}-col` };
+      }
+      return null;
+    }
+
+    function exchangeMergeUp(fromPlace) {
+      const target = getActiveExchangeTarget();
+      const higher = HIGHER_PLACE[fromPlace];
+      if (!target || !target.obj || !higher) return;
+      if ((target.obj[fromPlace] || 0) < 10) return;
+
+      target.obj[fromPlace] -= 10;
+      target.obj[higher] = (target.obj[higher] || 0) + 1;
+      playWoodSound('exchange');
+      renderAll();
+    }
+
+    function exchangeBreakDown(fromPlace) {
+      const target = getActiveExchangeTarget();
+      const lower = LOWER_PLACE[fromPlace];
+      if (!target || !target.obj || !lower) return;
+      if ((target.obj[fromPlace] || 0) <= 0) return;
+
+      target.obj[fromPlace] -= 1;
+      target.obj[lower] = (target.obj[lower] || 0) + 10;
+      playWoodSound('exchange');
+      renderAll();
+    }
+
+    function renderBankButtons() {
+      const container = document.getElementById('bank-actions-container');
+      const target = getActiveExchangeTarget();
+      if (!container || !target || !target.obj) return;
+
+      const btns = [];
+
+      // 10개 -> 윗자리 1개 올리기
+      [1, 10, 100].forEach((p) => {
+        if ((target.obj[p] || 0) >= 10) {
+          const higher = HIGHER_PLACE[p];
+          btns.push(`
+            <button
+              type="button"
+              onclick="exchangeMergeUp(${p})"
+              class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-300 transition-colors cursor-pointer"
+            >
+              ⬆️ ${p}×10 → ${higher}×1
+            </button>
+          `);
+        }
+      });
+
+      // 윗자리 1개 -> 아랫자리 10개 쪼개기
+      [1000, 100, 10].forEach((p) => {
+        if ((target.obj[p] || 0) >= 1) {
+          const lower = LOWER_PLACE[p];
+          btns.push(`
+            <button
+              type="button"
+              onclick="exchangeBreakDown(${p})"
+              class="px-2.5 py-1.5 rounded-xl text-xs font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 transition-colors cursor-pointer"
+            >
+              ⬇️ ${p}×1 → ${lower}×10
+            </button>
+          `);
+        }
+      });
+
+      if (btns.length === 0) {
+        container.innerHTML = `<span class="text-xs font-bold text-stone-400">교환할 우표가 생기면 여기에 버튼이 나타나요</span>`;
+      } else {
+        container.innerHTML = btns.join('');
+      }
+    }
+
+    /* 우표 묶음 렌더링 */
+    function renderStampCluster(count, placeValue, clickHandlerExpr = '', mini = false) {
+      const n = Math.max(0, count || 0);
+      if (n === 0) {
+        return `<span class="text-[11px] font-bold text-stone-300 select-none">비어 있음</span>`;
+      }
+
+      const miniClass = mini ? 'stamp-mini' : '';
+      const clickableClass = clickHandlerExpr ? 'cursor-pointer' : '';
+
+      const tiles = [];
+      for (let i = 0; i < n; i++) {
+        const attr = clickHandlerExpr ? `onclick="${clickHandlerExpr}"` : '';
+        tiles.push(`<span ${attr} class="stamp-tile stamp-${placeValue} ${miniClass} ${clickableClass}">${placeValue}</span>`);
+      }
+
+      return `<div class="flex flex-wrap items-center justify-center gap-1">${tiles.join('')}</div>`;
+    }
+
+    /* 워크스페이스 렌더링 */
+    function renderWorkspace() {
+      const ws = document.getElementById('workspace-container');
+      const op = state.operation;
+
+      if (op === 'div') {
+        const poolTotal = sumPlaces(state.board.dividendPool);
+        const skittleTotal = state.board.skittles.reduce((acc, sk) => acc + sumPlaces(sk), 0);
+
+        const dividendHTML = `
+          <section class="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/80 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-jua text-base sm:text-lg text-stone-800">
+                  🧺 나누어 줄 우표 바구니 (목표: ${state.num1.toLocaleString()})
+                </h3>
+                <p class="text-xs font-bold text-stone-500">
+                  현재 바구니: <strong class="text-stone-800">${poolTotal.toLocaleString()}</strong> · 친구들에게 간 우표: <strong class="text-sky-700">${skittleTotal.toLocaleString()}</strong>
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                ${!state.dividendVerified ? `
+                  <button
+                    type="button"
+                    onclick="clearDividendBasket()"
+                    class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-stone-100 hover:bg-stone-200 text-stone-700 cursor-pointer"
+                  >
+                    바구니 비우기
+                  </button>
+                  <button
+                    type="button"
+                    onclick="verifyDividendBasket()"
+                    class="px-4 py-2 rounded-xl text-xs sm:text-sm font-jua bg-sky-600 hover:bg-sky-700 text-white shadow-2xs cursor-pointer"
+                  >
+                    ✅ 바구니 우표 확인하기
+                  </button>
+                ` : `
+                  <span class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300">
+                    ✓ 바구니 확인 완료 · 아랫자리(×10) / 윗자리(÷10) 옮기기 가능
+                  </span>
+                `}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              ${PLACES.map((p) => {
+                const cnt = state.board.dividendPool[p] || 0;
+                const lower = LOWER_PLACE[p];
+                const higher = HIGHER_PLACE[p];
+                const clickExpr = !state.dividendVerified
+                  ? `returnDividendPoolStamp(${p})`
+                  : `distributeDividendStamp(${p}, this)`;
+
+                return `
+                  <div id="div-pool-col-${p}" class="wood-slot rounded-2xl p-2.5 flex flex-col items-center justify-between gap-2">
+                    <div class="w-full flex items-center justify-between text-xs font-extrabold text-stone-600">
+                      <span>${p}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-white border border-stone-200 text-stone-800">${cnt}개</span>
+                    </div>
+
+                    <div class="w-full min-h-[54px] flex items-center justify-center">
+                      ${renderStampCluster(cnt, p, clickExpr, false)}
+                    </div>
+
+                    ${state.dividendVerified ? `
+                      <div class="w-full flex flex-col gap-1 pt-1 border-t border-stone-200/70">
+                        ${lower ? `
+                          <button
+                            type="button"
+                            ${cnt <= 0 ? 'disabled' : ''}
+                            onclick="transferDividendBasketPlace(${p}, 'down')"
+                            class="w-full py-1 px-2 rounded-lg text-[11px] font-extrabold transition-colors ${
+                              cnt > 0
+                                ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 cursor-pointer'
+                                : 'bg-stone-100 text-stone-300 border border-stone-200 cursor-not-allowed'
+                            }"
+                          >
+                            ${p} → ${lower}×10 옮기기
+                          </button>
+                        ` : ''}
+                        ${higher ? `
+                          <button
+                            type="button"
+                            ${cnt < 10 ? 'disabled' : ''}
+                            onclick="transferDividendBasketPlace(${p}, 'up')"
+                            class="w-full py-1 px-2 rounded-lg text-[11px] font-extrabold transition-colors ${
+                              cnt >= 10
+                                ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-300 cursor-pointer'
+                                : 'bg-stone-100 text-stone-300 border border-stone-200 cursor-not-allowed'
+                            }"
+                          >
+                            ${p}×10 → ${higher} 옮기기
+                          </button>
+                        ` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `;
+
+        const skittlesHTML = `
+          <section class="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/80 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-jua text-base sm:text-lg text-stone-800">
+                🧸 친구들에게 똑같이 나누어 주기 (${state.num2}명)
+              </h3>
+              <span class="text-xs font-bold text-stone-500">
+                ${state.dividendVerified
+                  ? '친구 카드를 고른 뒤, 위 바구니 우표를 눌러 1개씩 나누어 주세요!'
+                  : '먼저 위 바구니에 우표를 담고 바구니 우표 확인하기를 눌러 주세요.'}
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${state.board.skittles.map((sk, idx) => {
+                const isSelected = state.board.activeSkittle === idx;
+                const skSum = sumPlaces(sk);
+                return `
+                  <div
+                    onclick="selectSkittle(${idx})"
+                    class="rounded-2xl p-3 border-2 transition-all ${
+                      !state.dividendVerified
+                        ? 'border-stone-200 bg-stone-50/50 opacity-80'
+                        : isSelected
+                          ? 'border-sky-500 bg-sky-50/60 shadow-xs cursor-pointer'
+                          : 'border-stone-200 bg-stone-50/30 hover:border-sky-300 cursor-pointer'
+                    }"
+                  >
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="font-jua text-sm sm:text-base text-stone-800 flex items-center gap-1.5">
+                        <span>${isSelected ? '👉' : '🙋'} ${idx + 1}번 친구</span>
+                        ${isSelected ? '<span class="text-[11px] font-extrabold px-2 py-0.5 rounded-full bg-sky-100 text-sky-800">선택됨</span>' : ''}
+                      </span>
+                      <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-white border border-stone-200 text-stone-700">
+                        받은 수: ${skSum.toLocaleString()}
+                      </span>
+                    </div>
+
+                    <div class="grid grid-cols-4 gap-1.5">
+                      ${PLACES.map((p) => `
+                        <div id="skittle-${idx}-col-${p}" class="bg-white rounded-xl p-1.5 border border-stone-200 flex flex-col items-center">
+                          <span class="text-[10px] font-bold text-stone-400 mb-1">${p} (${sk[p]}개)</span>
+                          <div class="w-full min-h-[38px] flex items-center justify-center">
+                            ${renderStampCluster(sk[p], p, `event.stopPropagation(); returnSkittleStamp(${idx}, ${p})`, true)}
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          </section>
+        `;
+
+        ws.innerHTML = dividendHTML + skittlesHTML;
+      } else if (op === 'add') {
+        const r1Sum = sumPlaces(state.board.row1);
+        const r2Sum = sumPlaces(state.board.row2);
+        const combSum = sumPlaces(state.board.combined);
+
+        ws.innerHTML = `
+          <section class="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/80 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-jua text-base sm:text-lg text-stone-800">
+                ➕ 두 수 놓기 &amp; 직접 모으기
+              </h3>
+              <span class="text-xs font-bold text-stone-500">
+                ①·② 칸의 우표를 직접 눌러 ③ 모두 모은 칸으로 옮겨 보세요!
+              </span>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${['row1', 'row2'].map((rk, i) => {
+                const isSelected = !state.board.isCombined && state.board.activeRow === rk;
+                const targetNum = i === 0 ? state.num1 : state.num2;
+                const curSum = sumPlaces(state.board[rk]);
+                return `
+                  <div
+                    onclick="selectAddRow('${rk}')"
+                    class="rounded-2xl p-3 border-2 transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-emerald-500 bg-emerald-50/50 shadow-xs'
+                        : 'border-stone-200 bg-stone-50/40 hover:border-stone-300'
+                    }"
+                  >
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="font-jua text-sm sm:text-base text-stone-800">
+                        ${i === 0 ? '① 첫째 수' : '② 둘째 수'} (목표: ${targetNum.toLocaleString()})
+                      </span>
+                      <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-white border border-stone-200 text-stone-700">
+                        놓인 수: ${curSum.toLocaleString()}
+                      </span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5">
+                      ${PLACES.map((p) => `
+                        <div id="add-${rk}-col-${p}" class="wood-slot rounded-xl p-1.5 flex flex-col items-center">
+                          <span class="text-[10px] font-bold text-stone-400 mb-1">${p} (${state.board[rk][p]}개)</span>
+                          <div class="w-full min-h-[40px] flex items-center justify-center">
+                            ${renderStampCluster(state.board[rk][p], p, `event.stopPropagation(); moveAddRowStampToCombined('${rk}', ${p}, this)`, true)}
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div
+              onclick="selectAddCombined()"
+              class="rounded-2xl p-3.5 border-2 transition-all cursor-pointer ${
+                state.board.isCombined
+                  ? 'border-sky-500 bg-sky-50/50 shadow-xs'
+                  : 'border-dashed border-stone-300 bg-stone-50/30 hover:border-sky-300'
+              }"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="font-jua text-sm sm:text-base text-sky-900">
+                  ③ 모두 모은 칸 (합계: ${combSum.toLocaleString()})
+                </span>
+                <span class="text-xs font-bold text-stone-500">
+                  위에서 옮긴 우표를 누르면 되돌릴 수 있고, 10개 이상이면 은행에서 올리기!
+                </span>
+              </div>
+              <div class="grid grid-cols-4 gap-2">
+                ${PLACES.map((p) => `
+                  <div id="add-comb-col-${p}" class="bg-white rounded-xl p-2 border border-stone-200 flex flex-col items-center">
+                    <span class="text-[11px] font-bold text-stone-400 mb-1">${p} (${state.board.combined[p]}개)</span>
+                    <div class="w-full min-h-[44px] flex items-center justify-center">
+                      ${renderStampCluster(state.board.combined[p], p, `event.stopPropagation(); removePlacedStamp('combined', ${p})`, true)}
+                    </div>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+          </section>
+        `;
+      } else if (op === 'sub') {
+        const initSum = sumPlaces(state.board.subInitial);
+        const takenSum = sumPlaces(state.board.subTaken);
+        const isTakenExact = state.subVerified && takenSum === state.num2;
+
+        ws.innerHTML = `
+          <section class="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/80 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div>
+                <h3 class="font-jua text-base sm:text-lg text-stone-800">
+                  ✂️ ① 처음 우표 (${state.num1.toLocaleString()})에서 ${state.num2.toLocaleString()} 덜어내기
+                </h3>
+                <p class="text-xs font-bold text-stone-500">
+                  ${!state.subVerified
+                    ? `우표보관함에서 ${state.num1.toLocaleString()}을 먼저 담아 주세요. (현재 담긴 수: ${initSum.toLocaleString()})`
+                    : `남은 우표(정답): <strong class="text-stone-800">${initSum.toLocaleString()}</strong> · 덜어낸 우표: <strong class="text-amber-700">${takenSum.toLocaleString()}</strong> / 목표 ${state.num2.toLocaleString()}`}
+                </p>
+              </div>
+
+              <div class="flex flex-wrap items-center gap-2">
+                ${!state.subVerified ? `
+                  <button
+                    type="button"
+                    onclick="clearSubInitial()"
+                    class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-stone-100 hover:bg-stone-200 text-stone-700 cursor-pointer"
+                  >
+                    처음 우표 비우기
+                  </button>
+                  <button
+                    type="button"
+                    onclick="verifySubCurrentBoard()"
+                    class="px-4 py-2 rounded-xl text-xs sm:text-sm font-jua bg-amber-600 hover:bg-amber-700 text-white shadow-2xs cursor-pointer"
+                  >
+                    ✅ 처음 우표 확인하기
+                  </button>
+                ` : `
+                  <span class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-100 text-amber-900 border border-amber-300">
+                    ✓ 확인 완료 · ① 칸의 우표를 눌러 아래 ② 덜어낸 칸으로 옮기세요
+                  </span>
+                `}
+              </div>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+              ${PLACES.map((p) => {
+                const cnt = state.board.subInitial[p] || 0;
+                const lower = LOWER_PLACE[p];
+                const higher = HIGHER_PLACE[p];
+                const clickExpr = !state.subVerified
+                  ? `returnSubInitialStamp(${p})`
+                  : `subtractSubStamp(${p}, this)`;
+
+                return `
+                  <div id="sub-init-col-${p}" class="wood-slot rounded-2xl p-2.5 flex flex-col items-center justify-between gap-2">
+                    <div class="w-full flex items-center justify-between text-xs font-extrabold text-stone-600">
+                      <span>${p}</span>
+                      <span class="px-2 py-0.5 rounded-full bg-white border border-stone-200 text-stone-800">${cnt}개</span>
+                    </div>
+
+                    <div class="w-full min-h-[54px] flex items-center justify-center">
+                      ${renderStampCluster(cnt, p, clickExpr, false)}
+                    </div>
+
+                    ${state.subVerified ? `
+                      <div class="w-full flex flex-col gap-1 pt-1 border-t border-stone-200/70">
+                        ${lower ? `
+                          <button
+                            type="button"
+                            ${cnt <= 0 ? 'disabled' : ''}
+                            onclick="transferSubInitialPlace(${p}, 'down')"
+                            class="w-full py-1 px-2 rounded-lg text-[11px] font-extrabold transition-colors ${
+                              cnt > 0
+                                ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 cursor-pointer'
+                                : 'bg-stone-100 text-stone-300 border border-stone-200 cursor-not-allowed'
+                            }"
+                          >
+                            ${p} → ${lower}×10 옮기기
+                          </button>
+                        ` : ''}
+                        ${higher ? `
+                          <button
+                            type="button"
+                            ${cnt < 10 ? 'disabled' : ''}
+                            onclick="transferSubInitialPlace(${p}, 'up')"
+                            class="w-full py-1 px-2 rounded-lg text-[11px] font-extrabold transition-colors ${
+                              cnt >= 10
+                                ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-300 cursor-pointer'
+                                : 'bg-stone-100 text-stone-300 border border-stone-200 cursor-not-allowed'
+                            }"
+                          >
+                            ${p}×10 → ${higher} 옮기기
+                          </button>
+                        ` : ''}
+                      </div>
+                    ` : ''}
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            ${state.subVerified ? `
+              <div class="rounded-2xl p-3.5 border-2 transition-all ${
+                isTakenExact
+                  ? 'border-emerald-400 bg-emerald-50/60'
+                  : 'border-dashed border-amber-300 bg-amber-50/40'
+              }">
+                <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                  <span class="font-jua text-sm sm:text-base ${isTakenExact ? 'text-emerald-900' : 'text-amber-950'}">
+                    🧺 ② 덜어낸 우표 칸: <strong>${takenSum.toLocaleString()}</strong> / 목표 ${state.num2.toLocaleString()} ${isTakenExact ? '🎉 딱 맞게 덜어냈어요!' : ''}
+                  </span>
+                  <span class="text-xs font-bold text-stone-500">
+                    잘못 뺀 우표는 누르면 다시 위 ① 칸으로 돌아가요
+                  </span>
+                </div>
+                <div class="grid grid-cols-2 sm:grid-cols-4 gap-2">
+                  ${PLACES.map((p) => {
+                    const tCnt = state.board.subTaken[p] || 0;
+                    return `
+                      <div id="sub-taken-col-${p}" class="bg-white rounded-xl p-2 border border-stone-200 flex flex-col items-center">
+                        <span class="text-[11px] font-bold text-stone-400 mb-1">${p} (${tCnt}개)</span>
+                        <div class="w-full min-h-[44px] flex items-center justify-center">
+                          ${renderStampCluster(tCnt, p, `returnSubTakenStamp(${p}, this)`, true)}
+                        </div>
+                      </div>
+                    `;
+                  }).join('')}
+                </div>
+              </div>
+            ` : ''}
+          </section>
+        `;
+      } else if (op === 'mul') {
+        const mulCombSum = sumPlaces(state.board.mulCombined);
+        const remainingGroupSum = state.board.mulGroups.reduce((acc, grp) => acc + sumPlaces(grp), 0);
+
+        ws.innerHTML = `
+          <section class="bg-white rounded-3xl p-4 shadow-sm border border-stone-200/80 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h3 class="font-jua text-base sm:text-lg text-stone-800">
+                ✖️ ${state.num1.toLocaleString()}씩 ${state.num2}묶음 만들기 &amp; 직접 합치기
+              </h3>
+              <button
+                type="button"
+                onclick="fillAllMulGroupsEqually()"
+                class="px-3 py-1.5 rounded-xl text-xs font-extrabold bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 cursor-pointer"
+              >
+                ✨ ${state.num1.toLocaleString()}씩 묶음 채우기
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+              ${state.board.mulGroups.map((grp, idx) => {
+                const isSelected = !state.board.isMulCombined && state.board.activeGroup === idx;
+                const grpSum = sumPlaces(grp);
+                return `
+                  <div
+                    onclick="selectMulGroup(${idx})"
+                    class="rounded-2xl p-3 border-2 transition-all cursor-pointer ${
+                      isSelected
+                        ? 'border-violet-500 bg-violet-50/50 shadow-xs'
+                        : 'border-stone-200 bg-stone-50/40 hover:border-stone-300'
+                    }"
+                  >
+                    <div class="flex items-center justify-between mb-2">
+                      <span class="font-jua text-sm text-stone-800">
+                        🧺 ${idx + 1}번째 묶음 (목표: ${state.num1.toLocaleString()})
+                      </span>
+                      <span class="text-xs font-black px-2.5 py-0.5 rounded-full bg-white border border-stone-200 text-stone-700">
+                        묶음 값: ${grpSum.toLocaleString()}
+                      </span>
+                    </div>
+                    <div class="grid grid-cols-4 gap-1.5">
+                      ${PLACES.map((p) => `
+                        <div id="mul-group-${idx}-col-${p}" class="wood-slot rounded-xl p-1.5 flex flex-col items-center">
+                          <span class="text-[10px] font-bold text-stone-400 mb-1">${p} (${grp[p]}개)</span>
+                          <div class="w-full min-h-[38px] flex items-center justify-center">
+                            ${renderStampCluster(grp[p], p, `event.stopPropagation(); moveMulGroupStampToCombined(${idx}, ${p}, this)`, true)}
+                          </div>
+                        </div>
+                      `).join('')}
+                    </div>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+
+            <div
+              onclick="selectMulCombined()"
+              class="rounded-2xl p-3.5 border-2 transition-all cursor-pointer ${
+                state.board.isMulCombined
+                  ? 'border-emerald-500 bg-emerald-50/50 shadow-xs'
+                  : 'border-dashed border-stone-300 bg-stone-50/30 hover:border-emerald-300'
+              }"
+            >
+              <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+                <span class="font-jua text-sm sm:text-base text-emerald-900">
+                  📦 모두 합친 칸 (합계: ${mulCombSum.toLocaleString()})
+                </span>
+                <span class="text-xs font-bold text-stone-500">
+                  묶음에 남은 우표: ${remainingGroupSum.toLocaleString()} · 각 묶음의 우표를 눌러 직접 모아 보세요!
+                </span>
+              </div>
+              <div class="grid grid-cols-4 gap-2">
+                ${PLACES.map((p) => {
+                  const cnt = state.board.mulCombined[p] || 0;
+                  const lower = LOWER_PLACE[p];
+                  const higher = HIGHER_PLACE[p];
+                  return `
+                    <div id="mul-combined-col-${p}" class="bg-white rounded-xl p-2 border border-stone-200 flex flex-col items-center justify-between gap-2">
+                      <span class="text-[11px] font-bold text-stone-400">${p} (${cnt}개)</span>
+                      <div class="w-full min-h-[44px] flex items-center justify-center">
+                        ${renderStampCluster(cnt, p, `event.stopPropagation(); removePlacedStamp('mulCombined', ${p})`, true)}
+                      </div>
+                      <div class="w-full flex flex-col gap-1 pt-1 border-t border-stone-200/70">
+                        ${lower ? `
+                          <button
+                            type="button"
+                            ${cnt <= 0 ? 'disabled' : ''}
+                            onclick="event.stopPropagation(); transferMulCombinedPlace(${p}, 'down')"
+                            class="w-full py-1 px-1.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-colors ${
+                              cnt > 0
+                                ? 'bg-amber-100 hover:bg-amber-200 text-amber-950 border border-amber-300 cursor-pointer'
+                                : 'bg-stone-100 text-stone-300 border border-stone-200 cursor-not-allowed'
+                            }"
+                          >
+                            ${p} → ${lower}×10 옮기기
+                          </button>
+                        ` : ''}
+                        ${higher ? `
+                          <button
+                            type="button"
+                            ${cnt < 10 ? 'disabled' : ''}
+                            onclick="event.stopPropagation(); transferMulCombinedPlace(${p}, 'up')"
+                            class="w-full py-1 px-1.5 rounded-lg text-[10px] sm:text-[11px] font-extrabold transition-colors ${
+                              cnt >= 10
+                                ? 'bg-emerald-100 hover:bg-emerald-200 text-emerald-950 border border-emerald-300 cursor-pointer'
+                                : 'bg-stone-100 text-stone-300 border border-stone-200 cursor-not-allowed'
+                            }"
+                          >
+                            ${p}×10 → ${higher} 옮기기
+                          </button>
+                        ` : ''}
+                      </div>
+                    </div>
+                  `;
+                }).join('')}
+              </div>
+            </div>
+          </section>
+        `;
+      }
+    }
+
+    /* 헤더·입력창·힌트 렌더링 */
+    function renderHeaderAndInputs() {
+      const isYuna = state.profile === 'yuna';
+      const op = state.operation;
+
+      const yunaBtn = document.getElementById('btn-profile-yuna');
+      const yohanBtn = document.getElementById('btn-profile-yohan');
+      yunaBtn.className = isYuna
+        ? 'w-full py-2 px-4 rounded-xl font-jua text-sm sm:text-base flex items-center justify-center gap-1.5 bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-xs transition-all cursor-pointer'
+        : 'w-full py-2 px-4 rounded-xl font-jua text-sm sm:text-base flex items-center justify-center gap-1.5 text-stone-600 hover:bg-white/60 transition-all cursor-pointer';
+      yohanBtn.className = !isYuna
+        ? 'w-full py-2 px-4 rounded-xl font-jua text-sm sm:text-base flex items-center justify-center gap-1.5 bg-gradient-to-r from-indigo-500 to-blue-600 text-white shadow-xs transition-all cursor-pointer'
+        : 'w-full py-2 px-4 rounded-xl font-jua text-sm sm:text-base flex items-center justify-center gap-1.5 text-stone-600 hover:bg-white/60 transition-all cursor-pointer';
+
+      const opMeta = {
+        div: { label: '나눗셈', symbol: '÷', banner: 'from-sky-500 to-blue-600', btn: 'bg-sky-600 hover:bg-sky-700', tabActive: 'bg-gradient-to-r from-rose-500 to-pink-500 text-white shadow-xs' },
+        add: { label: '덧셈', symbol: '+', banner: 'from-emerald-500 to-teal-600', btn: 'bg-emerald-600 hover:bg-emerald-700', tabActive: 'bg-gradient-to-r from-emerald-500 to-teal-600 text-white shadow-xs' },
+        sub: { label: '뺄셈', symbol: '−', banner: 'from-amber-500 to-orange-600', btn: 'bg-amber-600 hover:bg-amber-700', tabActive: 'bg-gradient-to-r from-amber-500 to-orange-600 text-white shadow-xs' },
+        mul: { label: '곱셈', symbol: '×', banner: 'from-violet-500 to-purple-600', btn: 'bg-violet-600 hover:bg-violet-700', tabActive: 'bg-gradient-to-r from-violet-500 to-purple-600 text-white shadow-xs' },
+      }[op];
+
+      ['div', 'add', 'sub', 'mul'].forEach((k) => {
+        const tab = document.getElementById(`op-tab-${k}`);
+        tab.className = k === op
+          ? `w-full py-2 px-3 rounded-xl font-jua text-xs sm:text-sm ${opMeta.tabActive} transition-all cursor-pointer`
+          : 'w-full py-2 px-3 rounded-xl font-jua text-xs sm:text-sm text-stone-600 hover:bg-white/60 transition-all cursor-pointer';
+      });
+
+      const banner = document.getElementById('problem-banner');
+      banner.className = `rounded-3xl p-4 sm:p-5 text-white shadow-md transition-colors duration-300 bg-gradient-to-r ${opMeta.banner}`;
+
+      document.getElementById('badge-profile-name').textContent = isYuna ? '🌸 유나 맞춤 문제' : '🚀 요한 맞춤 문제';
+      document.getElementById('badge-op-name').textContent = `${opMeta.label} 놀이`;
+      document.getElementById('problem-equation-display').textContent =
+        `${state.num1.toLocaleString()} ${opMeta.symbol} ${state.num2.toLocaleString()} = ?`;
+
+      const checkBtn = document.getElementById('btn-check-answer');
+      checkBtn.className = `w-full sm:w-auto px-6 py-3 rounded-2xl font-jua text-lg text-white shadow-sm transition-transform active:scale-95 cursor-pointer shrink-0 ${opMeta.btn}`;
+
+      const targetLabel = document.getElementById('active-target-label');
+      if (op === 'div') {
+        targetLabel.textContent = !state.dividendVerified
+          ? `현재 놓는 곳: 나누어 줄 바구니 (${state.num1.toLocaleString()})`
+          : typeof state.board.activeSkittle === 'number'
+            ? `선택된 친구: ${state.board.activeSkittle + 1}번 (바구니 우표 직접 배분)`
+            : '바구니 확인 완료 · 친구를 선택하세요';
+      } else if (op === 'sub') {
+        targetLabel.textContent = !state.subVerified
+          ? `현재 놓는 곳: ① 처음 우표 (${state.num1.toLocaleString()})`
+          : `덜어내는 단계: ① 처음 우표에서 ${state.num2.toLocaleString()} 빼기`;
+      } else if (op === 'add') {
+        targetLabel.textContent = state.board.isCombined
+          ? '현재 놓는 곳: ③ 모두 모은 칸'
+          : `현재 놓는 곳: ${state.board.activeRow === 'row1' ? '① 첫째 수' : '② 둘째 수'} 칸`;
+      } else if (op === 'mul') {
+        targetLabel.textContent = state.board.isMulCombined
+          ? '현재 놓는 곳: 모두 합친 칸'
+          : `현재 놓는 곳: ${state.board.activeGroup + 1}번째 묶음`;
+      }
+
+      const inputsWrapper = document.getElementById('answer-inputs-wrapper');
+      const existingQ = document.getElementById('input-quotient');
+      const existingR = document.getElementById('input-remainder');
+      const existingSingle = document.getElementById('input-single-answer');
+      const prevQ = existingQ ? existingQ.value : '';
+      const prevR = existingR ? existingR.value : '';
+      const prevSingle = existingSingle ? existingSingle.value : '';
+
+      if (op === 'div') {
+        inputsWrapper.innerHTML = `
+          <div class="flex items-center gap-2">
+            <label for="input-quotient" class="font-jua text-base sm:text-lg text-stone-700">몫</label>
+            <input
+              id="input-quotient"
+              type="number"
+              min="0"
+              value="${prevQ}"
+              placeholder="0"
+              class="w-24 sm:w-28 text-center font-black text-xl py-2 px-2 rounded-2xl border-2 border-stone-300 focus:border-sky-500 focus:outline-none bg-stone-50"
+            />
+          </div>
+          <div class="flex items-center gap-2">
+            <label for="input-remainder" class="font-jua text-base sm:text-lg text-stone-700">나머지</label>
+            <input
+              id="input-remainder"
+              type="number"
+              min="0"
+              value="${prevR}"
+              placeholder="0"
+              class="w-24 sm:w-28 text-center font-black text-xl py-2 px-2 rounded-2xl border-2 border-stone-300 focus:border-sky-500 focus:outline-none bg-stone-50"
+            />
+          </div>
+        `;
+      } else {
+        inputsWrapper.innerHTML = `
+          <div class="flex items-center gap-2">
+            <label for="input-single-answer" class="font-jua text-base sm:text-lg text-stone-700">정답</label>
+            <input
+              id="input-single-answer"
+              type="number"
+              min="0"
+              value="${prevSingle}"
+              placeholder="정답 입력"
+              class="w-32 sm:w-40 text-center font-black text-xl py-2 px-3 rounded-2xl border-2 border-stone-300 focus:border-sky-500 focus:outline-none bg-stone-50"
+            />
+          </div>
+        `;
+      }
+
+      const hintBox = document.getElementById('hint-box');
+      if (op === 'div') {
+        hintBox.innerHTML = `1) 우표보관함에서 <strong>${state.num1.toLocaleString()}</strong>을 바구니에 담고 <strong>바구니 우표 확인하기</strong>를 눌러요.<br/>2) 친구 카드를 고른 뒤 큰 자리(1000→100→10→1)부터 <strong>${state.num2}명</strong>에게 똑같이 나누어 줘요. 부족하면 바구니의 옮기기 버튼으로 10개씩 바꿔 보세요!`;
+      } else if (op === 'add') {
+        hintBox.innerHTML = `1) ① 첫째 수(<strong>${state.num1.toLocaleString()}</strong>)와 ② 둘째 수(<strong>${state.num2.toLocaleString()}</strong>)에 우표를 놓아요.<br/>2) 각 칸의 우표를 눌러 ③ 모두 모은 칸으로 옮기고, 같은 자리가 10개 이상이면 은행에서 <strong>올리기</strong>로 바꿔 보세요!`;
+      } else if (op === 'sub') {
+        hintBox.innerHTML = `1) 우표보관함에서 <strong>${state.num1.toLocaleString()}</strong>을 ① 처음 우표 칸에 담고 <strong>처음 우표 확인하기</strong>를 눌러요.<br/>2) 우표를 눌러 <strong>${state.num2.toLocaleString()}</strong>만큼 덜어내요. 뺄 우표가 모자라면 옮기기 버튼으로 10개씩 바꿔 보세요!`;
+      } else {
+        hintBox.innerHTML = `1) <strong>${state.num1.toLocaleString()}</strong>씩 <strong>${state.num2}묶음</strong>을 만들어요.<br/>2) 각 묶음의 우표를 눌러 아래 <strong>모두 합친 칸</strong>으로 옮기고, 10개씩 모이면 은행에서 <strong>올리기</strong>로 바꿔 보세요!`;
+      }
+    }
+
+    function toggleHint() {
+      document.getElementById('hint-box').classList.toggle('hidden');
+    }
+
+    function spawnConfetti() {
+      const emojis = ['🎉', '⭐', '🌟', '🥳', '🎈', '💖'];
+      for (let i = 0; i < 18; i++) {
+        const el = document.createElement('div');
+        el.className = 'confetti-item text-xl sm:text-2xl';
+        el.textContent = emojis[i % emojis.length];
+        el.style.left = `${10 + Math.random() * 80}vw`;
+        el.style.top = `${15 + Math.random() * 25}vh`;
+        el.style.animationDelay = `${Math.random() * 0.25}s`;
+        document.body.appendChild(el);
+        setTimeout(() => el.remove(), 1600);
+      }
+    }
+
+    function checkAnswer() {
+      const fb = document.getElementById('feedback-banner');
+      const section = fb.parentElement;
+      fb.classList.remove('hidden', 'bg-emerald-100', 'text-emerald-900', 'bg-rose-100', 'text-rose-900', 'border', 'border-emerald-300', 'border-rose-300');
+      section.classList.remove('animate-shake');
+
+      const op = state.operation;
+      let isCorrect = false;
+      let correctText = '';
+
+      if (op === 'div') {
+        const qVal = parseInt(document.getElementById('input-quotient')?.value, 10);
+        const rVal = parseInt(document.getElementById('input-remainder')?.value ?? '0', 10);
+        const expectedQ = Math.floor(state.num1 / state.num2);
+        const expectedR = state.num1 % state.num2;
+        correctText = expectedR > 0 ? `몫 ${expectedQ}, 나머지 ${expectedR}` : `몫 ${expectedQ}`;
+        isCorrect = !Number.isNaN(qVal) && !Number.isNaN(rVal) && qVal === expectedQ && rVal === expectedR;
+      } else {
+        const ansVal = parseInt(document.getElementById('input-single-answer')?.value, 10);
+        const expected =
+          op === 'add' ? state.num1 + state.num2 :
+          op === 'sub' ? state.num1 - state.num2 :
+          state.num1 * state.num2;
+        correctText = `${expected.toLocaleString()}`;
+        isCorrect = !Number.isNaN(ansVal) && ansVal === expected;
+      }
+
+      if (isCorrect) {
+        fb.className = 'rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base bg-emerald-100 text-emerald-900 border border-emerald-300';
+        fb.innerHTML = `🎉 와! 정말 잘했어요! 정답은 <strong>${correctText}</strong>이에요. 잠시 뒤 다음 문제로 넘어가요!`;
+        playWoodSound('success');
+        spawnConfetti();
+
+        setTimeout(() => {
+          generateNewProblem();
+        }, 1600);
+      } else {
+        fb.className = 'rounded-2xl p-3.5 text-center font-bold text-sm sm:text-base bg-rose-100 text-rose-900 border border-rose-300';
+        fb.innerHTML = `🌱 아쉽지만 조금만 더 살펴볼까요? 우표 칸의 개수를 다시 세어 보고 <strong>정답 확인하기</strong>를 눌러 보세요!`;
+        playWoodSound('error');
+        void section.offsetWidth;
+        section.classList.add('animate-shake');
+      }
+    }
+
+    /* 엄마표 문제 직접 입력 모달 */
+    function updateCustomPreview() {
+      const opSymbols = { div: '÷', add: '+', sub: '−', mul: '×' };
+      const n1 = document.getElementById('custom-num1').value || '?';
+      const n2 = document.getElementById('custom-num2').value || '?';
+      document.getElementById('custom-preview-eq').textContent = `${n1} ${opSymbols[state.operation]} ${n2} = ?`;
+    }
+
+    function openCustomModal() {
+      const op = state.operation;
+      const opNames = { div: '나눗셈', add: '덧셈', sub: '뺄셈', mul: '곱셈' };
+
+      document.getElementById('modal-op-label').textContent = opNames[op];
+
+      const n1Label = document.getElementById('modal-num1-label');
+      const n2Label = document.getElementById('modal-num2-label');
+      const n1Input = document.getElementById('custom-num1');
+      const n2Input = document.getElementById('custom-num2');
+
+      n1Input.value = state.num1;
+      n2Input.value = state.num2;
+
+      if (op === 'div') {
+        n1Label.textContent = '나누어지는 수';
+        n2Label.textContent = '친구 수 (2~6)';
+        n2Input.min = 2;
+        n2Input.max = 6;
+      } else if (op === 'mul') {
+        n1Label.textContent = '한 묶음 우표 수';
+        n2Label.textContent = '묶음 수 (2~6)';
+        n2Input.min = 2;
+        n2Input.max = 6;
+      } else if (op === 'sub') {
+        n1Label.textContent = '처음 수';
+        n2Label.textContent = '덜어낼 수';
+        n2Input.min = 1;
+        n2Input.max = 9999;
+      } else {
+        n1Label.textContent = '첫째 수';
+        n2Label.textContent = '둘째 수';
+        n2Input.min = 1;
+        n2Input.max = 9999;
+      }
+
+      n1Input.oninput = updateCustomPreview;
+      n2Input.oninput = updateCustomPreview;
+      updateCustomPreview();
+
+      document.getElementById('custom-modal-error').classList.add('hidden');
+      document.getElementById('custom-modal').classList.remove('hidden');
+    }
+
+    function closeCustomModal() {
+      document.getElementById('custom-modal').classList.add('hidden');
+    }
+
+    function applyCustomProblem() {
+      const op = state.operation;
+      const n1 = parseInt(document.getElementById('custom-num1').value, 10);
+      const n2 = parseInt(document.getElementById('custom-num2').value, 10);
+      const errEl = document.getElementById('custom-modal-error');
+
+      if (Number.isNaN(n1) || Number.isNaN(n2) || n1 < 1 || n2 < 1 || n1 > 9999 || n2 > 9999) {
+        errEl.textContent = '1 이상 9999 이하의 숫자를 입력해 주세요.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      if ((op === 'div' || op === 'mul') && (n2 < 2 || n2 > 6)) {
+        errEl.textContent = '나누는 수(친구 수)나 묶음 수는 2부터 6 사이로 입력해 주세요.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      if (op === 'sub' && n2 > n1) {
+        errEl.textContent = '뺄셈에서는 처음 수가 덜어낼 수보다 크거나 같아야 해요.';
+        errEl.classList.remove('hidden');
+        return;
+      }
+
+      state.num1 = n1;
+      state.num2 = n2;
+      closeCustomModal();
+      resetCurrentBoard(true);
+    }
+
+    function renderAll() {
+      try {
+        renderHeaderAndInputs();
+        renderBankButtons();
+        renderWorkspace();
+      } catch (err) {
+        console.error('렌더링 오류:', err);
+      }
+    }
+
+    window.addEventListener('DOMContentLoaded', () => {
+      resetCurrentBoard(true);
+    });
+  </script>
+</body>
+</html>
